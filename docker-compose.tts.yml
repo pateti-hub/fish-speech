@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # Frontend Service
+  frontend:
+    build:
+      context: ./awesome_webui
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+      - VITE_DEBUG_MODE=false
+    volumes:
+      - ./awesome_webui/src:/app/src
+      - ./awesome_webui/public:/app/public
+    depends_on:
+      - backend
+    networks:
+      - speechai-network
+
+  # Backend Service
+  backend:
+    build:
+      context: ./tools/server/tts_api
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - FISH_SPEECH_MODEL_PATH=/models
+      - CUDA_VISIBLE_DEVICES=0
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./tools/server/tts_api:/app
+      - ./models:/models
+    networks:
+      - speechai-network
+
+  # Nginx Reverse Proxy (Optional)
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - speechai-network
+
+networks:
+  speechai-network:
+    driver: bridge
+
+volumes:
+  models:
+    driver: local
